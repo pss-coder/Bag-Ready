@@ -41,9 +41,9 @@ export function BagSticker({ photoUrl, emoji, lifted = false, className, alt = "
           // eslint-disable-next-line @next/next/no-img-element -- signed/data URLs, sized by the board
           <img src={photoUrl} alt={alt} draggable={false} className="pointer-events-none block h-auto w-full select-none" />
         ) : (
-          <div className="grid aspect-square w-full place-items-center">
+          <div className="grid aspect-square w-full place-items-center [container-type:inline-size]">
             <span
-              className="text-[min(22cqw,120px)] leading-none"
+              className="text-[62cqw] leading-none"
               style={{
                 // White die-cut outline around emoji art.
                 filter:
