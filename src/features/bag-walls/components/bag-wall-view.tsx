@@ -9,8 +9,9 @@ import type { Bag, BagOccasion, BagPosition, NewBag } from "../types";
 import { useBagWall } from "../use-bag-wall";
 import { AddBagFlow } from "./add-bag-flow";
 import { BagDetailSheet } from "./bag-detail-sheet";
-import { FridgeCanvas } from "./fridge-canvas";
-import { FridgeDoor } from "./fridge-door";
+import { playPeel, playStick } from "../sticker-sounds";
+import { FeltBackground } from "./felt-background";
+import { StickerBoard } from "./sticker-board";
 import { JoinWallCard } from "./join-wall-card";
 import { WallHeader } from "./wall-header";
 
@@ -30,8 +31,13 @@ function useNewlyStuck(bags: Bag[] | null) {
     arrivals.forEach((id) => seen.current!.add(id));
     // Arrivals come from an external store (realtime); flag them for the stick animation.
     setFresh(new Set(arrivals));
+    // Let the sticker land before the "thup".
+    const sound = window.setTimeout(() => playStick(0.8), 220);
     const timer = window.setTimeout(() => setFresh(new Set()), 1200);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(sound);
+    };
   }, [bags]);
 
   return fresh;
@@ -42,6 +48,7 @@ export function BagWallView({ slug }: { slug: string }) {
   const [adding, setAdding] = useState(false);
   const [filter, setFilter] = useState<BagOccasion | "all">("all");
   const [openBagId, setOpenBagId] = useState<string | null>(null);
+  const [peelingIds, setPeelingIds] = useState<Set<string>>(new Set());
 
   const snapshot = state.status === "ready" ? state.snapshot : null;
   const fresh = useNewlyStuck(snapshot?.bags ?? null);
@@ -52,30 +59,30 @@ export function BagWallView({ slug }: { slug: string }) {
 
   if (state.status === "loading") {
     return (
-      <FridgeDoor>
+      <FeltBackground>
         <div className="grid min-h-dvh place-items-center text-subhead text-muted-foreground" aria-live="polite">
-          Opening the fridge…
+          Laying out the board…
         </div>
-      </FridgeDoor>
+      </FeltBackground>
     );
   }
 
   if (state.status === "error") {
     return (
-      <FridgeDoor>
+      <FeltBackground>
         <div className="mx-auto max-w-sm px-6 pt-[20vh] text-center">
-          <p className="text-title-3 font-semibold">Couldn&apos;t open this fridge</p>
+          <p className="text-title-3 font-semibold">Couldn&apos;t open this board</p>
           <p className="mt-1 text-subhead text-muted-foreground">{state.message}</p>
         </div>
-      </FridgeDoor>
+      </FeltBackground>
     );
   }
 
   if (state.status === "needs-join") {
     return (
-      <FridgeDoor>
+      <FeltBackground>
         <JoinWallCard onJoin={join} />
-      </FridgeDoor>
+      </FeltBackground>
     );
   }
 
@@ -96,16 +103,29 @@ export function BagWallView({ slug }: { slug: string }) {
   }
 
   function handleTidy() {
-    tidyUp().catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not tidy the fridge"));
+    tidyUp().catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not tidy the board"));
   }
 
   async function handleRemove(bag: Bag) {
     setOpenBagId(null);
-    await removeBag(bag);
+    // Let the sheet slide away, then peel the sticker off the felt before deleting it.
+    await new Promise((resolve) => window.setTimeout(resolve, 280));
+    setPeelingIds((current) => new Set(current).add(bag.id));
+    playPeel();
+    await new Promise((resolve) => window.setTimeout(resolve, 460));
+    try {
+      await removeBag(bag);
+    } finally {
+      setPeelingIds((current) => {
+        const next = new Set(current);
+        next.delete(bag.id);
+        return next;
+      });
+    }
   }
 
   return (
-    <FridgeDoor>
+    <FeltBackground>
       <WallHeader
         title={wall.name}
         slug={wall.slug}
@@ -121,16 +141,17 @@ export function BagWallView({ slug }: { slug: string }) {
         <div className="mx-auto max-w-3xl px-4">
           <p className="flex items-start gap-2 rounded-[12px] bg-card/70 px-3 py-2 text-footnote text-muted-foreground backdrop-blur">
             <Info className="mt-0.5 size-4 shrink-0" />
-            Demo mode: open this wall in a second tab to see live dragging. Connect Supabase to share it with others.
+            Demo mode: open this board in a second tab to see stickers move live. Connect Supabase to share it with others.
           </p>
         </div>
       )}
 
       <main className="mx-auto max-w-3xl px-3 pt-3 pb-36 sm:px-4">
         <div className="relative">
-          <FridgeCanvas
+          <StickerBoard
             bags={bags}
             freshIds={fresh}
+            peelingIds={peelingIds}
             filter={filter}
             peers={live.peers}
             cursors={live.cursors}
@@ -143,9 +164,9 @@ export function BagWallView({ slug }: { slug: string }) {
           />
           {bags.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center">
-              <span className="text-6xl" aria-hidden>🧲</span>
-              <h2 className="text-title-3 font-semibold">The fridge is empty</h2>
-              <p className="text-subhead text-muted-foreground">Snap your work bag, your day-out bag or the family bag to get started.</p>
+              <span className="text-6xl" aria-hidden>🎒</span>
+              <h2 className="text-title-3 font-semibold">A fresh wool board</h2>
+              <p className="text-subhead text-muted-foreground">Snap your work bag, your day-out bag or the family bag and stick it on.</p>
               <Button className="pointer-events-auto mt-2" onClick={() => setAdding(true)}>
                 <Camera /> Snap a Bag
               </Button>
@@ -170,6 +191,6 @@ export function BagWallView({ slug }: { slug: string }) {
         onAddItem={addItem}
         onRemove={handleRemove}
       />
-    </FridgeDoor>
+    </FeltBackground>
   );
 }

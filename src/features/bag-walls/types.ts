@@ -38,7 +38,7 @@ export type Bag = {
   photoUrl: string | null;
   items: BagItem[];
   createdAt: string;
-  /** Centre of the pin on the fridge, normalised 0–1 (x of width, y of height). */
+  /** Centre of the sticker on the board, normalised 0–1 (x of width, y of height). */
   posX: number;
   posY: number;
   /** Resting tilt in degrees (−8…8). */

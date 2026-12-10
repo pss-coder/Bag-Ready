@@ -38,17 +38,17 @@ export function StartWallForm() {
 
   return (
     <form onSubmit={submit} className="space-y-2.5">
-      <label htmlFor="wall-name" className="sr-only">Wall name</label>
-      <Input id="wall-name" placeholder="Wall name, e.g. The Singh household" value={wallName} onChange={(e) => setWallName(e.target.value)} autoComplete="off" />
+      <label htmlFor="wall-name" className="sr-only">Board name</label>
+      <Input id="wall-name" placeholder="Board name, e.g. The Singh household" value={wallName} onChange={(e) => setWallName(e.target.value)} autoComplete="off" />
       <label htmlFor="your-name" className="sr-only">Your name</label>
       <Input id="your-name" placeholder="Your name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} autoComplete="given-name" />
       {error && <p className="px-1 text-footnote text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={creating || !wallName.trim() || !displayName.trim()}>
-        {creating ? "Opening the fridge…" : "Start a Bag Wall"}
+        {creating ? "Laying out the felt…" : "Start a Bag Board"}
       </Button>
       {repository.mode === "demo" && (
         <Button type="button" variant="ghost" size="lg" className="w-full text-primary hover:bg-black/5" onClick={() => router.push("/w/demo")}>
-          Peek at the Demo Fridge
+          Peek at the Demo Board
         </Button>
       )}
     </form>

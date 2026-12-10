@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { occasionMeta } from "../occasions";
 import type { Bag } from "../types";
-import { EnamelPin } from "./enamel-pin";
+import { BagSticker } from "./bag-sticker";
 
 type BagDetailSheetProps = {
   bag: Bag | null;
@@ -67,19 +67,11 @@ export function BagDetailSheet({ bag, currentUserId, onOpenChange, onToggleItem,
 
             <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
               <div className="flex flex-col items-center text-center">
-                <div className="w-48">
-                  <EnamelPin
-                    occasion={bag.occasion}
-                    enamelColor={bag.enamelColor}
-                    photoUrl={bag.photoUrl}
-                    emoji={bag.emoji}
-                    ownerName={isFamily ? "The family" : bag.ownerName}
-                    itemCount={total}
-                    motion="spin"
-                    draggable
-                  />
+                <div className="felt grid w-full max-w-xs place-items-center rounded-[22px] px-8 py-6">
+                  <div className="w-44 -rotate-2">
+                    <BagSticker photoUrl={bag.photoUrl} emoji={bag.emoji} alt={`${bag.name} sticker`} />
+                  </div>
                 </div>
-                <p className="mt-1 text-caption text-muted-foreground">Drag the pin to turn it</p>
                 <DrawerTitle className="mt-3 text-title-2 font-bold tracking-tight">{bag.name}</DrawerTitle>
                 <DrawerDescription className="text-subhead">
                   {occasionMeta[bag.occasion].label} · {isFamily ? "shared by everyone" : `${bag.ownerName}'s bag`} · {packed} of {total} packed
@@ -139,7 +131,7 @@ export function BagDetailSheet({ bag, currentUserId, onOpenChange, onToggleItem,
                   className="w-full bg-card text-destructive hover:bg-card hover:text-destructive"
                   onClick={() => void run(() => onRemove(bag))}
                 >
-                  <Trash2 /> Remove from Fridge
+                  <Trash2 /> Peel Off the Board
                 </Button>
               )}
             </div>

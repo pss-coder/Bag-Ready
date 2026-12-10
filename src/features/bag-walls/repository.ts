@@ -14,7 +14,7 @@ export interface WallRepository {
   loadWall(slug: string): Promise<WallLoadResult>;
   addBag(wallId: string, ownerName: string, input: NewBag): Promise<Bag>;
   removeBag(bag: Bag): Promise<void>;
-  /** Any member may move any bag; persisted so late joiners see the same fridge. */
+  /** Any member may move any bag; persisted so late joiners see the same board. */
   moveBag(bagId: string, position: BagPosition): Promise<void>;
   addItem(bagId: string, name: string, addedByName: string): Promise<BagItem>;
   setItemPacked(itemId: string, packed: boolean): Promise<void>;

@@ -5,7 +5,7 @@ import type { LiveCursor, LivePeer } from "../live/types";
 
 const idleMs = 3000;
 
-/** Other people's pointers on the fridge, Figma-style. Fades out after 3 s of stillness. */
+/** Other people's pointers on the board, Figma-style. Fades out after 3 s of stillness. */
 type StampedCursor = LiveCursor & { at: number };
 
 export function LiveCursors({ cursors, peers }: { cursors: Record<string, StampedCursor>; peers: LivePeer[] }) {

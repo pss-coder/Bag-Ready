@@ -1,16 +1,16 @@
 import { bagOccasions, type Bag, type BagPosition } from "./types";
 
-/** Fridge board aspect (width / height). Positions are normalised to this board. */
+/** Board aspect (width / height). Positions are normalised to this board. */
 export const boardAspect = 3 / 4;
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-/** A gentle hand-placed tilt for a freshly dropped magnet. */
+/** A gentle hand-placed tilt for a freshly stuck sticker. */
 export function restingTilt(seed = Math.random()) {
   return Math.round((seed * 8 - 4) * 10) / 10;
 }
 
-/** Keep a pin's centre far enough from the edges that the whole pin stays on the fridge. */
+/** Keep a sticker's centre far enough from the edges that the whole sticker stays on the board. */
 export function clampToBoard(x: number, y: number, pinWidth = 0.26) {
   const halfW = pinWidth / 2;
   // Pin (plus caption) height as a fraction of board height.

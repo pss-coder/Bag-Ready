@@ -3,12 +3,13 @@
 import { type PointerEvent, useRef } from "react";
 import type { LiveCursor, LiveDrag, LivePeer } from "../live/types";
 import type { Bag, BagOccasion, BagPosition } from "../types";
-import { DraggableMagnet } from "./draggable-magnet";
+import { DraggableSticker } from "./draggable-sticker";
 import { LiveCursors } from "./live-cursors";
 
-type FridgeCanvasProps = {
+type StickerBoardProps = {
   bags: Bag[];
   freshIds: Set<string>;
+  peelingIds: Set<string>;
   filter: BagOccasion | "all";
   peers: LivePeer[];
   cursors: Record<string, LiveCursor & { at: number }>;
@@ -20,12 +21,12 @@ type FridgeCanvasProps = {
   onCursorLeave: () => void;
 };
 
-/** The shared fridge door: a fixed-aspect board where every magnet has a free position. */
-export function FridgeCanvas({ bags, freshIds, filter, peers, cursors, remoteDrags, onOpen, onDrag, onDrop, onCursor, onCursorLeave }: FridgeCanvasProps) {
+/** The shared wool board: a fixed-aspect felt panel where every bag sticker has a free position. */
+export function StickerBoard({ bags, freshIds, peelingIds, filter, peers, cursors, remoteDrags, onOpen, onDrag, onDrop, onCursor, onCursorLeave }: StickerBoardProps) {
   const boardRef = useRef<HTMLDivElement>(null);
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    // Share mouse/pen cursors; touch "cursors" only exist while dragging a magnet.
+    // Share mouse/pen cursors; touch "cursors" only exist while dragging a sticker.
     if (event.pointerType === "touch" || !boardRef.current) return;
     const rect = boardRef.current.getBoundingClientRect();
     onCursor((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
@@ -37,17 +38,18 @@ export function FridgeCanvas({ bags, freshIds, filter, peers, cursors, remoteDra
       onPointerMove={handlePointerMove}
       onPointerLeave={onCursorLeave}
       className="relative mx-auto aspect-[3/4] w-full max-w-3xl [container-type:size]"
-      aria-label="Fridge door. Drag magnets to rearrange them."
+      aria-label="Wool board. Drag stickers to rearrange them."
     >
-      {/* Subtle door panel so the movable area reads clearly */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[28px] border border-white/60 shadow-[inset_0_1px_0_rgb(255_255_255/0.7),inset_0_-12px_30px_rgb(0_0_0/0.05)] dark:border-white/5" />
+      {/* Raised felt panel with a stitched edge marks the stickable area */}
+      <div aria-hidden className="felt felt-panel pointer-events-none absolute inset-0 rounded-[26px] [background-attachment:local]" />
       {bags.map((bag) => (
-        <DraggableMagnet
+        <DraggableSticker
           key={bag.id}
           bag={bag}
           boardRef={boardRef}
           remoteDrag={remoteDrags[bag.id]}
           justStuck={freshIds.has(bag.id)}
+          peelingOff={peelingIds.has(bag.id)}
           dimmed={filter !== "all" && bag.occasion !== filter}
           onOpen={onOpen}
           onDrag={onDrag}

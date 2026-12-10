@@ -1,11 +1,12 @@
 "use client";
 
-import { Camera, LayoutGrid } from "lucide-react";
+import { Camera, LayoutGrid, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { LivePeer } from "../live/types";
 import { occasionMeta } from "../occasions";
+import { isMuted, playStick, setMuted } from "../sticker-sounds";
 import { type BagOccasion, bagOccasions, type WallMember } from "../types";
 import { MemberAvatar } from "./member-avatar";
 import { ShareWallButton } from "./share-wall-button";
@@ -24,6 +25,20 @@ type WallHeaderProps = {
 /** iOS-style nav bar with a collapsing large title, live presence and occasion filters. */
 export function WallHeader({ title, slug, members, peers, filter, onFilter, onTidy, onAddBag }: WallHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
+  const [muted, setMutedState] = useState(false);
+
+  useEffect(() => {
+    // Read the saved preference after hydration so server and client markup match.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMutedState(isMuted());
+  }, []);
+
+  function toggleSound() {
+    const next = !muted;
+    setMuted(next);
+    setMutedState(next);
+    if (!next) playStick(0.6);
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 56);
@@ -41,7 +56,7 @@ export function WallHeader({ title, slug, members, peers, filter, onFilter, onTi
         className={cn(
           "sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-colors duration-200",
           scrolled
-            ? "border-b border-border bg-[color-mix(in_oklab,var(--fridge-top),transparent_20%)] backdrop-blur-xl backdrop-saturate-150"
+            ? "border-b border-border bg-[var(--chrome)] backdrop-blur-xl backdrop-saturate-150"
             : "border-b border-transparent",
         )}
       >
@@ -61,15 +76,15 @@ export function WallHeader({ title, slug, members, peers, filter, onFilter, onTi
           <div className="flex -space-x-1.5">
             {sortedMembers.slice(0, 6).map((member) => (
               <span key={member.userId} className="relative">
-                <MemberAvatar name={member.displayName} className="ring-2 ring-[var(--fridge-top)]" />
+                <MemberAvatar name={member.displayName} className="ring-2 ring-[var(--felt)]" />
                 {online.has(member.userId) && (
-                  <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-[var(--fridge-top)]" aria-label="online" />
+                  <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-[var(--felt)]" aria-label="online" />
                 )}
               </span>
             ))}
           </div>
           <p className="text-subhead text-muted-foreground">
-            {peers.length > 1 ? `${peers.length} here now` : members.length === 1 ? "Just you — share the link" : `${members.length} on this fridge`}
+            {peers.length > 1 ? `${peers.length} here now` : members.length === 1 ? "Just you — share the link" : `${members.length} on this board`}
           </p>
         </div>
 
@@ -90,6 +105,15 @@ export function WallHeader({ title, slug, members, peers, filter, onFilter, onTi
           ))}
           <Button variant="ghost" className="ml-auto h-8 shrink-0 rounded-full px-3 text-footnote text-primary hover:bg-black/5" onClick={onTidy}>
             <LayoutGrid className="size-4" /> Tidy
+          </Button>
+          <Button
+            variant="ghost"
+            className="size-8 shrink-0 rounded-full p-0 text-primary hover:bg-black/5"
+            onClick={toggleSound}
+            aria-label={muted ? "Turn sticker sounds on" : "Turn sticker sounds off"}
+            aria-pressed={!muted}
+          >
+            {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
           </Button>
         </div>
       </div>

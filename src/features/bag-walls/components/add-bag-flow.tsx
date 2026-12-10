@@ -14,11 +14,11 @@ import {
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { type CutoutProgress, cutOutBag, squareCrop } from "../cutout";
+import { type CutoutProgress, makeBagSticker } from "../cutout";
 import { occasionMeta, parseItemNames } from "../occasions";
-import { type BagOccasion, bagOccasions, type EnamelColor, enamelColors, type NewBag } from "../types";
-import { EnamelPin } from "./enamel-pin";
-import { enamelSwatch } from "./pin-shapes";
+import { playStick } from "../sticker-sounds";
+import { type BagOccasion, bagOccasions, type NewBag } from "../types";
+import { BagSticker } from "./bag-sticker";
 
 type Step = "snap" | "cutting" | "details" | "items";
 
@@ -31,9 +31,9 @@ type AddBagFlowProps = {
 export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
   const [step, setStep] = useState<Step>("snap");
   const [progress, setProgress] = useState<CutoutProgress | null>(null);
+  /** The finished sticker PNG — the only image we ever keep. */
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [occasion, setOccasion] = useState<BagOccasion>("work");
-  const [enamelColor, setEnamelColor] = useState<EnamelColor>(occasionMeta.work.defaultColor);
   const [name, setName] = useState("");
   const [items, setItems] = useState<string[]>([]);
   const [draftItem, setDraftItem] = useState("");
@@ -51,7 +51,6 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
     setProgress(null);
     setPhoto(null);
     setOccasion("work");
-    setEnamelColor(occasionMeta.work.defaultColor);
     setName("");
     setItems([]);
     setDraftItem("");
@@ -69,18 +68,19 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
     setStep("cutting");
     setProgress({ stage: "cutting", fraction: 0 });
     try {
-      setPhoto(await cutOutBag(file, setProgress));
+      setPhoto(await makeBagSticker(file, setProgress));
+      playStick(0.6);
+      setStep("details");
     } catch (error) {
       console.error(error);
-      toast("Couldn't find the bag's edges, so we kept the whole photo.");
-      setPhoto(await squareCrop(file));
+      // Never fall back to the raw photo: only a clean sticker is ever saved.
+      toast.error("Couldn't spot a bag in that photo. Try again on a plain surface with the whole bag in frame.");
+      setStep("snap");
     }
-    setStep("details");
   }
 
   function pickOccasion(next: BagOccasion) {
     setOccasion(next);
-    setEnamelColor(occasionMeta[next].defaultColor);
   }
 
   function addDraftItems(text = draftItem) {
@@ -103,14 +103,14 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
         name: name.trim() || `${occasionMeta[occasion].label} bag`,
         occasion,
         emoji: occasionMeta[occasion].emoji,
-        enamelColor,
+        enamelColor: occasionMeta[occasion].defaultColor,
         photo,
         itemNames,
       });
       onOpenChange(false);
       window.setTimeout(reset, 300);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not stick your bag on the fridge");
+      toast.error(error instanceof Error ? error.message : "Could not stick your bag on the board");
       setSaving(false);
     }
   }
@@ -118,8 +118,8 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
   const meta = occasionMeta[occasion];
   const titles: Record<Step, string> = {
     snap: "Snap Your Bag",
-    cutting: "Cutting It Out",
-    details: "Mint Your Pin",
+    cutting: "Making Your Sticker",
+    details: "Your Sticker",
     items: "What's Inside?",
   };
 
@@ -157,7 +157,7 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
               <div className="space-y-1.5">
                 <p className="text-title-3 font-semibold">Lay your bag down and snap it</p>
                 <p className="text-subhead text-muted-foreground">
-                  We&apos;ll cut it out right on your phone and mint it into a pin for the fridge.
+                  We&apos;ll cut it out right on your phone and turn it into a sticker for the board. Only the sticker is saved — never the photo.
                 </p>
               </div>
               <div className="safe-bottom mt-auto flex w-full flex-col gap-2">
@@ -179,7 +179,7 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
               </div>
               <div className="space-y-1">
                 <p className="text-body font-semibold">
-                  {progress?.stage === "downloading" ? "Getting the scissors ready…" : "Cutting out your bag…"}
+                  {progress?.stage === "downloading" ? "Getting the scissors ready…" : "Cutting out your sticker…"}
                 </p>
                 <p className="text-footnote text-muted-foreground">
                   {progress?.stage === "downloading"
@@ -193,8 +193,10 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
           {step === "details" && (
             <>
               <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
-                <div className="mx-auto w-44 pt-2">
-                  <EnamelPin occasion={occasion} enamelColor={enamelColor} photoUrl={photoUrl} emoji={meta.emoji} motion="spin" draggable />
+                <div className="felt mx-auto grid w-56 place-items-center rounded-[20px] p-5 pt-6">
+                  <div className="w-40 -rotate-3 animate-stick">
+                    <BagSticker photoUrl={photoUrl} emoji={meta.emoji} alt="Your bag sticker" />
+                  </div>
                 </div>
 
                 <fieldset>
@@ -234,29 +236,6 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
                   />
                 </section>
 
-                <fieldset>
-                  <legend className="mb-1.5 px-4 text-footnote text-muted-foreground uppercase">Enamel</legend>
-                  <div className="flex justify-between rounded-[12px] bg-card px-2 py-1.5">
-                    {enamelColors.map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        aria-label={`${color} enamel`}
-                        aria-pressed={enamelColor === color}
-                        onClick={() => setEnamelColor(color)}
-                        className="grid size-11 place-items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring"
-                      >
-                        <span
-                          className={cn(
-                            "size-7 rounded-full border-2 border-[#c9a24a] transition-transform",
-                            enamelColor === color && "scale-110 ring-2 ring-foreground/70 ring-offset-2 ring-offset-card",
-                          )}
-                          style={{ backgroundColor: enamelSwatch[color] }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
               </div>
               <div className="safe-bottom border-t border-border px-4 pt-3">
                 <Button size="lg" className="w-full" onClick={() => setStep("items")}>
@@ -270,8 +249,8 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
             <>
               <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
                 <div className="flex items-center gap-3 px-1">
-                  <div className="w-16 shrink-0">
-                    <EnamelPin occasion={occasion} enamelColor={enamelColor} photoUrl={photoUrl} emoji={meta.emoji} />
+                  <div className="w-16 shrink-0 -rotate-3">
+                    <BagSticker photoUrl={photoUrl} emoji={meta.emoji} />
                   </div>
                   <p className="text-subhead text-muted-foreground">
                     {occasion === "family"
@@ -344,7 +323,7 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
               </div>
               <div className="safe-bottom border-t border-border px-4 pt-3">
                 <Button size="lg" className="w-full" onClick={submit} disabled={saving}>
-                  {saving ? "Sticking…" : "Stick on Fridge"}
+                  {saving ? "Sticking…" : "Stick It on the Board"}
                 </Button>
               </div>
             </>

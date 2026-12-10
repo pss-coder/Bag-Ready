@@ -7,7 +7,7 @@ export type LivePeer = {
   color: string;
 };
 
-/** A remote pointer on the fridge, normalised 0–1. */
+/** A remote pointer on the board, normalised 0–1. */
 export type LiveCursor = {
   userId: string;
   x: number;

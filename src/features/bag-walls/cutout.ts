@@ -3,15 +3,18 @@
 import { findOpaqueBounds, fitWithin, padBounds } from "./image-bounds";
 
 /**
- * In-browser bag cut-out using @imgly/background-removal (AGPL-3.0, ONNX in WebAssembly).
- * The photo never leaves the device for this step; only the model files are fetched (once, then cached).
+ * In-browser bag sticker maker using @imgly/background-removal (AGPL-3.0, ONNX in WebAssembly).
+ * The original photo never leaves the device: only the finished sticker PNG
+ * (cut-out bag + white die-cut border on transparency) is ever stored.
  */
 
 // "isnet_quint8" is the small quantised model: much lighter first download on phones,
 // with near-identical results to fp16 on real bag photos.
 const cutoutConfig = { model: "isnet_quint8", output: { format: "image/png" } } as const;
 const inputMaxSide = 1280;
-const outputMaxSide = 768;
+const outputMaxSide = 640;
+/** White die-cut border, as a fraction of the sticker's longest side. */
+const borderFraction = 0.035;
 
 export type CutoutProgress = { stage: "downloading" | "cutting"; fraction: number };
 
@@ -60,7 +63,7 @@ async function prepareInput(photo: Blob): Promise<Blob> {
 }
 
 /** Trim transparent margins and fit within outputMaxSide. */
-async function trimTransparent(cutout: Blob): Promise<Blob> {
+async function trimTransparent(cutout: Blob): Promise<HTMLCanvasElement> {
   const bitmap = await loadBitmap(cutout);
   const source = canvas(bitmap.width, bitmap.height);
   source.context.drawImage(bitmap, 0, 0);
@@ -68,15 +71,39 @@ async function trimTransparent(cutout: Blob): Promise<Blob> {
   const { data } = source.context.getImageData(0, 0, source.element.width, source.element.height);
   const found = findOpaqueBounds(data, source.element.width, source.element.height);
   if (!found) throw new Error("No bag found in the photo");
-  const bounds = padBounds(found, source.element.width, source.element.height);
+  const bounds = padBounds(found, source.element.width, source.element.height, 0);
   const size = fitWithin(bounds.width, bounds.height, outputMaxSide);
   const out = canvas(size.width, size.height);
   out.context.drawImage(source.element, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, size.width, size.height);
-  return toPng(out.element);
+  return out.element;
 }
 
-/** Photo in, transparent PNG of just the bag out. */
-export async function cutOutBag(photo: Blob, onProgress?: (progress: CutoutProgress) => void): Promise<Blob> {
+/**
+ * Bake a white die-cut border around the bag: stamp a white silhouette in a ring
+ * of offsets underneath the cut-out. The result is the sticker exactly as shown.
+ */
+function bakeSticker(bag: HTMLCanvasElement): HTMLCanvasElement {
+  const border = Math.max(6, Math.round(Math.max(bag.width, bag.height) * borderFraction));
+  const silhouette = canvas(bag.width, bag.height);
+  silhouette.context.drawImage(bag, 0, 0);
+  silhouette.context.globalCompositeOperation = "source-in";
+  silhouette.context.fillStyle = "#ffffff";
+  silhouette.context.fillRect(0, 0, bag.width, bag.height);
+
+  const sticker = canvas(bag.width + border * 2, bag.height + border * 2);
+  const steps = 32;
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    sticker.context.drawImage(silhouette.element, border + Math.cos(angle) * border, border + Math.sin(angle) * border);
+  }
+  // Fill any pinholes inside the outline.
+  sticker.context.drawImage(silhouette.element, border, border);
+  sticker.context.drawImage(bag, border, border);
+  return sticker.element;
+}
+
+/** Photo in, finished sticker PNG out (bag + white border, transparent background). */
+export async function makeBagSticker(photo: Blob, onProgress?: (progress: CutoutProgress) => void): Promise<Blob> {
   const [mod, input] = await Promise.all([loadModule(), prepareInput(photo)]);
   const cutout = await mod.removeBackground(input, {
     ...cutoutConfig,
@@ -85,16 +112,5 @@ export async function cutOutBag(photo: Blob, onProgress?: (progress: CutoutProgr
       onProgress?.({ stage: key.startsWith("fetch") ? "downloading" : "cutting", fraction });
     },
   });
-  return trimTransparent(cutout);
-}
-
-/** Fallback when the cut-out fails: square-ish crop of the original photo. */
-export async function squareCrop(photo: Blob): Promise<Blob> {
-  const bitmap = await loadBitmap(photo);
-  const side = Math.min(bitmap.width, bitmap.height);
-  const size = Math.min(side, outputMaxSide);
-  const { element, context } = canvas(size, size);
-  context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
-  bitmap.close();
-  return toPng(element);
+  return toPng(bakeSticker(await trimTransparent(cutout)));
 }

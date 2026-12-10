@@ -5,16 +5,18 @@ import { cn } from "@/lib/utils";
 import { clampToBoard, restingTilt } from "../layout";
 import type { LiveDrag } from "../live/types";
 import type { Bag, BagPosition } from "../types";
-import { MagnetFace } from "./bag-pin-magnet";
+import { playPeel, playRustle, playStick } from "../sticker-sounds";
+import { StickerFace } from "./sticker-face";
 
 const tapSlop = 6;
 const nudge = 0.02;
 
-type DraggableMagnetProps = {
+type DraggableStickerProps = {
   bag: Bag;
   boardRef: RefObject<HTMLDivElement | null>;
   remoteDrag?: LiveDrag;
   justStuck?: boolean;
+  peelingOff?: boolean;
   dimmed?: boolean;
   onOpen: (bagId: string) => void;
   onDrag: (bagId: string, position: BagPosition) => void;
@@ -32,10 +34,10 @@ type DragState = {
 };
 
 /**
- * A magnet you can slide around the shared fridge. A short press opens the bag;
- * a drag moves it and streams the position to everyone on the wall.
+ * A bag sticker you can peel up and re-stick anywhere on the shared board.
+ * A short press opens the bag; a drag moves it and streams the position live.
  */
-export function DraggableMagnet({ bag, boardRef, remoteDrag, justStuck, dimmed, onOpen, onDrag, onDrop }: DraggableMagnetProps) {
+export function DraggableSticker({ bag, boardRef, remoteDrag, justStuck, peelingOff, dimmed, onOpen, onDrag, onDrop }: DraggableStickerProps) {
   const drag = useRef<DragState | null>(null);
   const [local, setLocal] = useState<BagPosition | null>(null);
 
@@ -66,6 +68,8 @@ export function DraggableMagnet({ bag, boardRef, remoteDrag, justStuck, dimmed, 
     const state = drag.current;
     if (!state || state.pointerId !== event.pointerId) return;
     if (!state.moved && Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < tapSlop) return;
+    if (!state.moved) playPeel();
+    else playRustle();
     state.moved = true;
     const point = pointerToBoard(event);
     const next = { ...clampToBoard(point.x + state.offsetX, point.y + state.offsetY), rotation: 0 };
@@ -83,6 +87,7 @@ export function DraggableMagnet({ bag, boardRef, remoteDrag, justStuck, dimmed, 
     }
     const final = { posX: local?.posX ?? bag.posX, posY: local?.posY ?? bag.posY, rotation: restingTilt() };
     setLocal(null);
+    playStick();
     onDrop(bag.id, final);
   }
 
@@ -106,14 +111,15 @@ export function DraggableMagnet({ bag, boardRef, remoteDrag, justStuck, dimmed, 
     const step = delta[event.key];
     if (!step) return;
     event.preventDefault();
+    playStick(0.5);
     onDrop(bag.id, { ...clampToBoard(bag.posX + step[0], bag.posY + step[1]), rotation: bag.rotation });
   }
 
   const style: CSSProperties = {
     left: `${position.posX * 100}%`,
     top: `${position.posY * 100}%`,
-    zIndex: lifted ? 10_000 : bag.z,
-    transform: `translate(-50%, -50%) rotate(${position.rotation}deg) scale(${lifted ? 1.08 : 1})`,
+    zIndex: lifted || peelingOff ? 10_000 : bag.z,
+    transform: `translate(-50%, -50%) rotate(${position.rotation}deg)`,
     // Smooth out remote updates (~30 Hz); local drags follow the finger exactly.
     transition: local
       ? "transform 120ms ease-out"
@@ -134,17 +140,15 @@ export function DraggableMagnet({ bag, boardRef, remoteDrag, justStuck, dimmed, 
       onKeyDown={handleKeyDown}
       style={style}
       className={cn(
-        "absolute w-[26%] cursor-grab touch-none select-none outline-none md:w-[20%]",
+        "absolute w-[28%] cursor-grab touch-none select-none outline-none md:w-[22%]",
         "rounded-[18px] focus-visible:ring-4 focus-visible:ring-ring",
         local && "cursor-grabbing",
-        dimmed && "opacity-25 grayscale",
+        dimmed && "opacity-30 saturate-50",
+        peelingOff && "pointer-events-none",
       )}
     >
-      <div
-        className={cn("relative transition-[filter] duration-150", justStuck && "animate-stick", lifted && "drop-shadow-[0_18px_18px_rgb(0_0_0/0.28)]")}
-        style={{ "--tilt": "0deg" } as CSSProperties}
-      >
-        <MagnetFace bag={bag} still={lifted} />
+      <div className={cn("relative", justStuck && "animate-stick", peelingOff && "animate-peel-off [transform-origin:20%_100%]")}>
+        <StickerFace bag={bag} lifted={lifted || peelingOff} />
         {remote && (
           <>
             <span className="pointer-events-none absolute -inset-1.5 rounded-[18px] border-2" style={{ borderColor: remote.color }} />

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 export function ShareWallButton({ title }: { title: string; slug: string }) {
   async function share() {
     const url = window.location.href;
-    const shareData = { title: `${title} · BagReady`, text: "Snap your bag and stick it on our fridge 🧲", url };
+    const shareData = { title: `${title} · BagReady`, text: "Snap your bag and stick it on our board 🎒", url };
     if (navigator.share && navigator.canShare?.(shareData)) {
       try {
         await navigator.share(shareData);

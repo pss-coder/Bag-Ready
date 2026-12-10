@@ -10,14 +10,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!preview) {
     return {
       title: "Join our bag wall · BagReady",
-      description: "Snap your bag, list what's inside and stick it on our shared fridge.",
+      description: "Snap your bag, list what's inside and stick it on our shared wool board.",
     };
   }
   const bags = preview.bagCount === 1 ? "1 bag" : `${preview.bagCount} bags`;
   const inviter = preview.createdByName ? `${preview.createdByName} invited you` : "You're invited";
   return {
-    title: `${preview.name} · ${bags} on the fridge`,
-    description: `${inviter} to BagReady. Snap your bag, list what's inside and stick it on the shared fridge.`,
+    title: `${preview.name} · ${bags} on the board`,
+    description: `${inviter} to BagReady. Snap your bag, list what's inside and stick it on the shared wool board.`,
   };
 }
 
