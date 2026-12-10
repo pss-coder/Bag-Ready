@@ -3,7 +3,7 @@
 ## Overview & Stack
 BagReady helps travelers photograph a bag, record its contents, and organize visual packing kits by occasion.
 
-- **Frontend:** Next.js 16 (App Router) + React 19 + TypeScript; CSS modules/global CSS (Tailwind not installed)
+- **Frontend:** Next.js 16 (App Router) + React 19 + TypeScript; Tailwind CSS v4 (via `@tailwindcss/turbopack`) + shadcn/ui (Radix, `src/components/ui`), themed to Apple HIG
 - **Backend & Storage:** Supabase (Auth, Postgres, Storage)
 - **Hosting & Deployment:** Vercel
 - **Package Manager:** pnpm
