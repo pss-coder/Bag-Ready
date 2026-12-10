@@ -2,11 +2,37 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: var(--font-sans);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Helvetica Neue", Arial, sans-serif;
+    --font-rounded: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+    --color-success: var(--success);
+    /* iOS Dynamic Type (default "Large") */
+    --text-large-title: 34px;
+    --text-large-title--line-height: 41px;
+    --text-title-2: 22px;
+    --text-title-2--line-height: 28px;
+    --text-title-3: 20px;
+    --text-title-3--line-height: 25px;
+    --text-body: 17px;
+    --text-body--line-height: 22px;
+    --text-subhead: 15px;
+    --text-subhead--line-height: 20px;
+    --text-footnote: 13px;
+    --text-footnote--line-height: 18px;
+    --text-caption: 12px;
+    --text-caption--line-height: 16px;
+    /* Pastel magnet palette derived from iOS system colors */
+    --color-magnet-red: #ffd9d6;
+    --color-magnet-orange: #ffe4c2;
+    --color-magnet-yellow: #fff3b8;
+    --color-magnet-green: #d3f2db;
+    --color-magnet-teal: #cdeef5;
+    --color-magnet-indigo: #dcdcfa;
+    --color-magnet-pink: #ffd6e2;
+    --animate-stick: stick 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -47,86 +73,129 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Apple HIG — iOS system colors mapped to shadcn tokens */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --background: #f2f2f7;            /* systemGroupedBackground */
+    --foreground: #000000;            /* label */
+    --card: #ffffff;                  /* secondarySystemGroupedBackground */
+    --card-foreground: #000000;
+    --popover: #f2f2f7;
+    --popover-foreground: #000000;
+    --primary: #007aff;               /* systemBlue */
+    --primary-foreground: #ffffff;
+    --secondary: rgb(118 118 128 / 0.12); /* tertiarySystemFill */
+    --secondary-foreground: #007aff;
+    --muted: rgb(118 118 128 / 0.12);
+    --muted-foreground: rgb(60 60 67 / 0.6); /* secondaryLabel */
+    --accent: rgb(118 118 128 / 0.12);
+    --accent-foreground: #000000;
+    --destructive: #ff3b30;           /* systemRed */
+    --success: #34c759;               /* systemGreen */
+    --border: rgb(60 60 67 / 0.18);   /* separator */
+    --input: rgb(118 118 128 / 0.12);
+    --ring: rgb(0 122 255 / 0.45);
+    --chart-1: #007aff;
+    --chart-2: #34c759;
+    --chart-3: #ff9500;
+    --chart-4: #af52de;
+    --chart-5: #ff2d55;
+    --radius: 0.75rem;
+    --sidebar: #f2f2f7;
+    --sidebar-foreground: #000000;
+    --sidebar-primary: #007aff;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: rgb(118 118 128 / 0.12);
+    --sidebar-accent-foreground: #000000;
+    --sidebar-border: rgb(60 60 67 / 0.18);
+    --sidebar-ring: rgb(0 122 255 / 0.45);
+
+    /* Fridge door */
+    --fridge-top: #f7f7f5;
+    --fridge-mid: #e4e5e3;
+    --fridge-bottom: #d5d7d4;
+    --fridge-handle: linear-gradient(90deg, #b9bcb8, #f4f4f2 45%, #a9aca8);
+    --fridge-edge: rgb(0 0 0 / 0.08);
 }
 
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #000000;
+    --foreground: #ffffff;
+    --card: #1c1c1e;
+    --card-foreground: #ffffff;
+    --popover: #1c1c1e;
+    --popover-foreground: #ffffff;
+    --primary: #0a84ff;
+    --primary-foreground: #ffffff;
+    --secondary: rgb(118 118 128 / 0.24);
+    --secondary-foreground: #0a84ff;
+    --muted: rgb(118 118 128 / 0.24);
+    --muted-foreground: rgb(235 235 245 / 0.6);
+    --accent: rgb(118 118 128 / 0.24);
+    --accent-foreground: #ffffff;
+    --destructive: #ff453a;
+    --success: #30d158;
+    --border: rgb(84 84 88 / 0.6);
+    --input: rgb(118 118 128 / 0.24);
+    --ring: rgb(10 132 255 / 0.5);
+    --fridge-top: #3a3b3d;
+    --fridge-mid: #2c2d2f;
+    --fridge-bottom: #212224;
+    --fridge-handle: linear-gradient(90deg, #4a4b4e, #8a8b8e 45%, #3d3e40);
+    --fridge-edge: rgb(255 255 255 / 0.06);
+  }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
-  button:not(:disabled), [role="button"]:not(:disabled) {
-    cursor: pointer;
-    }
+  }
   html {
-    @apply font-sans;
-    }
+    @apply font-sans antialiased;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background text-foreground text-body;
+    overscroll-behavior-y: none;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* Brushed-steel fridge door that fills the viewport */
+  .fridge-door {
+    background:
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 60% at 30% 0%, rgb(255 255 255 / 0.55), transparent 60%),
+      linear-gradient(180deg, var(--fridge-top), var(--fridge-mid) 55%, var(--fridge-bottom));
+    background-attachment: fixed;
+  }
+  .fridge-handle {
+    background: var(--fridge-handle);
+    box-shadow: -2px 0 6px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.5);
+  }
+  .magnet-pin {
+    background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.9) 0 10%, currentColor 30%, color-mix(in oklab, currentColor, black 35%) 85%);
+    box-shadow: 0 2px 3px rgb(0 0 0 / 0.3);
+  }
+  .safe-bottom {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+
+@keyframes stick {
+  0% { opacity: 0; transform: translateY(-40px) scale(1.12) rotate(var(--tilt, 0deg)); }
+  60% { opacity: 1; transform: translateY(4px) scale(0.98) rotate(var(--tilt, 0deg)); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(var(--tilt, 0deg)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
 }
