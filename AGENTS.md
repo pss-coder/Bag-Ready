@@ -34,7 +34,7 @@ Use TypeScript and two spaces for indentation. Run `pnpm lint` and `pnpm typeche
 - Enable Row Level Security (RLS) on every Supabase table and scope policies to the authenticated user with `auth.uid()`. Protect uploaded bag photos with user-scoped Storage policies; never commit real user images.
 
 ## Commits & Pull Requests
-There are no commits yet, so no existing convention can be inferred. Commit completed changes regularly in small, coherent units instead of letting unrelated work accumulate. Use concise, imperative subjects, for example `Add packing kit creation flow`. Pull requests should summarize user-visible changes, note validation performed, link related issues, and include screenshots for visual changes.
+Commit completed changes regularly in small, coherent units instead of letting unrelated work accumulate. Use concise, imperative subjects, for example `Add packing kit creation flow`. Pull requests should summarize user-visible changes, note validation performed, link related issues, and include screenshots for visual changes.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
