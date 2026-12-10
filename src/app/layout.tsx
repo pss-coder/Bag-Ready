@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { Toaster } from "@/components/ui/sonner";
 
 export const metadata: Metadata = {
   title: "BagReady — Ready for wherever",
-  description: "Build visual packing kits for every kind of trip and stick them on your fridge.",
+  description: "Snap your bag, add what's inside and build a shared wall of ready-to-go kits for work, outings, travel and family.",
   appleWebApp: { capable: true, title: "BagReady", statusBarStyle: "default" },
 };
 
@@ -20,7 +21,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <Toaster position="top-center" />
+      </body>
     </html>
   );
 }
