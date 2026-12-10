@@ -3,8 +3,9 @@
 // GET /functions/v1/wall-preview?slug=<slug>  (apikey: publishable key)
 //
 // Runs with the service role inside Supabase so it can read a wall the caller has
-// not joined yet. It returns only what an invitee would see on the join screen,
-// signs short-lived photo URLs, and never returns storage paths or ids.
+// not joined yet. It returns only what an invitee would see on the join screen and
+// short-lived (10 min) signed sticker URLs. Signed URLs embed the object path
+// (wall id / anonymous user id); no other ids or member data are returned.
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 

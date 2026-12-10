@@ -67,7 +67,9 @@ function fail(error: { message: string } | null, context: string): asserts error
 }
 
 export function createSupabaseRepository(): WallRepository {
-  const supabase = getSupabase();
+  // Create the client lazily, in the browser only: server rendering must not open realtime sockets.
+  let client: ReturnType<typeof getSupabase> | null = null;
+  const db = () => (client ??= getSupabase());
   // Signed URLs are cached so realtime refreshes don't re-sign every photo.
   const signedUrls = new Map<string, { url: string; expiresAt: number }>();
 
@@ -75,7 +77,7 @@ export function createSupabaseRepository(): WallRepository {
     const now = Date.now();
     const missing = paths.filter((path) => (signedUrls.get(path)?.expiresAt ?? 0) < now + 5 * 60_000);
     if (missing.length) {
-      const { data, error } = await supabase.storage.from(photoBucket).createSignedUrls(missing, signedUrlSeconds);
+      const { data, error } = await db().storage.from(photoBucket).createSignedUrls(missing, signedUrlSeconds);
       fail(error, "Could not load bag photos");
       for (const entry of data ?? []) {
         if (entry.path && entry.signedUrl) {
@@ -90,31 +92,31 @@ export function createSupabaseRepository(): WallRepository {
 
     async createWall(wallName, displayName) {
       await ensureAnonSession();
-      const { data, error } = await supabase.rpc("create_wall", { wall_name: wallName, display_name: displayName });
+      const { data, error } = await db().rpc("create_wall", { wall_name: wallName, display_name: displayName });
       fail(error, "Could not create the wall");
       return data as string;
     },
 
     async joinWall(slug, displayName) {
       await ensureAnonSession();
-      const { error } = await supabase.rpc("join_wall", { wall_slug: slug, display_name: displayName });
+      const { error } = await db().rpc("join_wall", { wall_slug: slug, display_name: displayName });
       fail(error, "Could not join the wall");
     },
 
     async loadWall(slug): Promise<WallLoadResult> {
       const currentUserId = await ensureAnonSession();
-      const { data: wall, error } = await supabase.from("walls").select("id, slug, name").eq("slug", slug).maybeSingle();
+      const { data: wall, error } = await db().from("walls").select("id, slug, name").eq("slug", slug).maybeSingle();
       fail(error, "Could not load the wall");
       // RLS hides walls you have not joined, so "not found" means "join first".
       if (!wall) return { status: "needs-join" };
 
       const [{ data: bagRows, error: bagError }, { data: memberRows, error: memberError }] = await Promise.all([
-        supabase
+        db()
           .from("bags")
           .select("*, bag_items(*)")
           .eq("wall_id", wall.id)
           .order("created_at", { ascending: false }),
-        supabase.from("wall_members").select("user_id, display_name").eq("wall_id", wall.id),
+        db().from("wall_members").select("user_id, display_name").eq("wall_id", wall.id),
       ]);
       fail(bagError, "Could not load bags");
       fail(memberError, "Could not load members");
@@ -140,13 +142,13 @@ export function createSupabaseRepository(): WallRepository {
 
       if (input.photo) {
         photoPath = `${wallId}/${userId}/${bagId}.png`;
-        const { error } = await supabase.storage
+        const { error } = await db().storage
           .from(photoBucket)
           .upload(photoPath, input.photo, { contentType: "image/png", upsert: true });
         fail(error, "Could not upload the bag photo");
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await db()
         .from("bags")
         .insert({
           id: bagId,
@@ -167,7 +169,7 @@ export function createSupabaseRepository(): WallRepository {
 
       let itemRows: BagItemRow[] = [];
       if (input.itemNames.length) {
-        const { data: inserted, error: itemError } = await supabase
+        const { data: inserted, error: itemError } = await db()
           .from("bag_items")
           .insert(input.itemNames.map((name) => ({ bag_id: bagId, name, added_by_name: ownerName })))
           .select();
@@ -180,14 +182,14 @@ export function createSupabaseRepository(): WallRepository {
     },
 
     async removeBag(bag) {
-      const { data } = await supabase.from("bags").select("photo_path").eq("id", bag.id).maybeSingle();
-      const { error } = await supabase.from("bags").delete().eq("id", bag.id);
+      const { data } = await db().from("bags").select("photo_path").eq("id", bag.id).maybeSingle();
+      const { error } = await db().from("bags").delete().eq("id", bag.id);
       fail(error, "Could not remove the bag");
-      if (data?.photo_path) await supabase.storage.from(photoBucket).remove([data.photo_path]);
+      if (data?.photo_path) await db().storage.from(photoBucket).remove([data.photo_path]);
     },
 
     async addItem(bagId, name, addedByName) {
-      const { data, error } = await supabase
+      const { data, error } = await db()
         .from("bag_items")
         .insert({ bag_id: bagId, name, added_by_name: addedByName })
         .select()
@@ -197,12 +199,12 @@ export function createSupabaseRepository(): WallRepository {
     },
 
     async setItemPacked(itemId, packed) {
-      const { error } = await supabase.from("bag_items").update({ packed }).eq("id", itemId);
+      const { error } = await db().from("bag_items").update({ packed }).eq("id", itemId);
       fail(error, "Could not update the item");
     },
 
     async moveBag(bagId, position) {
-      const { error } = await supabase.rpc("move_bag", {
+      const { error } = await db().rpc("move_bag", {
         target_bag_id: bagId,
         x: position.posX,
         y: position.posY,
@@ -214,7 +216,7 @@ export function createSupabaseRepository(): WallRepository {
     connect(wallId, me, handlers) {
       // One channel per wall carries Presence (who's here), Broadcast (cursors, drags:
       // fast and never stored) and Postgres Changes (persisted rows, filtered by RLS).
-      const channel: RealtimeChannel = supabase.channel(`wall:${wallId}`, {
+      const channel: RealtimeChannel = db().channel(`wall:${wallId}`, {
         config: { broadcast: { self: false }, presence: { key: me.userId } },
       });
 
@@ -257,7 +259,7 @@ export function createSupabaseRepository(): WallRepository {
         sendDragEnd: (bagId) => send("drag-end", { bagId, userId: me.userId }),
         leave: () => {
           void channel.untrack();
-          void supabase.removeChannel(channel);
+          void db().removeChannel(channel);
         },
       };
     },
