@@ -114,3 +114,28 @@ export async function makeBagSticker(photo: Blob, onProgress?: (progress: Cutout
   });
   return toPng(bakeSticker(await trimTransparent(cutout)));
 }
+
+/**
+ * Fallback when the bag can't be cut out: the whole photo becomes a rounded
+ * photo sticker with the same white border, still saved as a single PNG.
+ */
+export async function makePhotoSticker(photo: Blob): Promise<Blob> {
+  const bitmap = await loadBitmap(photo);
+  const size = fitWithin(bitmap.width, bitmap.height, outputMaxSide);
+  const border = Math.max(6, Math.round(Math.max(size.width, size.height) * borderFraction));
+  const radius = Math.round(Math.min(size.width, size.height) * 0.08);
+  const sticker = canvas(size.width + border * 2, size.height + border * 2);
+  const { context } = sticker;
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.roundRect(0, 0, sticker.element.width, sticker.element.height, radius + border);
+  context.fill();
+  context.save();
+  context.beginPath();
+  context.roundRect(border, border, size.width, size.height, radius);
+  context.clip();
+  context.drawImage(bitmap, border, border, size.width, size.height);
+  context.restore();
+  bitmap.close();
+  return toPng(sticker.element);
+}

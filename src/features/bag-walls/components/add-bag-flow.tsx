@@ -14,13 +14,13 @@ import {
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { type CutoutProgress, makeBagSticker } from "../cutout";
+import { type CutoutProgress, makeBagSticker, makePhotoSticker } from "../cutout";
 import { occasionMeta, parseItemNames } from "../occasions";
 import { playStick } from "../sticker-sounds";
 import { type BagOccasion, bagOccasions, type NewBag } from "../types";
 import { BagSticker } from "./bag-sticker";
 
-type Step = "snap" | "cutting" | "details" | "items";
+type Step = "snap" | "cutting" | "cut-failed" | "details" | "items";
 
 type AddBagFlowProps = {
   open: boolean;
@@ -38,6 +38,8 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
   const [items, setItems] = useState<string[]>([]);
   const [draftItem, setDraftItem] = useState("");
   const [saving, setSaving] = useState(false);
+  /** Kept only in memory so the user can choose to use it as-is if the cutout fails. */
+  const [failedPhoto, setFailedPhoto] = useState<File | null>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const libraryInput = useRef<HTMLInputElement>(null);
 
@@ -55,6 +57,7 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
     setItems([]);
     setDraftItem("");
     setSaving(false);
+    setFailedPhoto(null);
   }
 
   function handleOpenChange(next: boolean) {
@@ -73,8 +76,22 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
       setStep("details");
     } catch (error) {
       console.error(error);
-      // Never fall back to the raw photo: only a clean sticker is ever saved.
-      toast.error("Couldn't spot a bag in that photo. Try again on a plain surface with the whole bag in frame.");
+      // Let the user decide: retake, or keep the whole photo as a photo sticker.
+      setFailedPhoto(file);
+      setStep("cut-failed");
+    }
+  }
+
+  async function keepWholePhoto() {
+    if (!failedPhoto) return;
+    try {
+      setPhoto(await makePhotoSticker(failedPhoto));
+      setFailedPhoto(null);
+      playStick(0.6);
+      setStep("details");
+    } catch (error) {
+      console.error(error);
+      toast.error("Couldn't read that photo. Try another one.");
       setStep("snap");
     }
   }
@@ -119,6 +136,7 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
   const titles: Record<Step, string> = {
     snap: "Snap Your Bag",
     cutting: "Making Your Sticker",
+    "cut-failed": "Couldn't Cut It Out",
     details: "Your Sticker",
     items: "What's Inside?",
   };
@@ -157,7 +175,7 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
               <div className="space-y-1.5">
                 <p className="text-title-3 font-semibold">Lay your bag down and snap it</p>
                 <p className="text-subhead text-muted-foreground">
-                  We&apos;ll cut it out right on your phone and turn it into a sticker for the board. Only the sticker is saved — never the photo.
+                  We&apos;ll cut it out right on your phone and turn it into a sticker for the board. Only the sticker is saved.
                 </p>
               </div>
               <div className="safe-bottom mt-auto flex w-full flex-col gap-2">
@@ -186,6 +204,36 @@ export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {
                     ? `First time only · ${Math.round((progress.fraction ?? 0) * 100)}%`
                     : "This happens on your device — your photo stays private."}
                 </p>
+              </div>
+            </div>
+          )}
+
+          {step === "cut-failed" && (
+            <div className="flex flex-1 flex-col items-center gap-5 px-6 pt-4 pb-2 text-center">
+              <div className="grid size-28 place-items-center rounded-full bg-card text-5xl" aria-hidden>
+                ✂️
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-title-3 font-semibold">We couldn&apos;t find the bag&apos;s edges</p>
+                <p className="text-subhead text-muted-foreground">
+                  Use the whole photo as a sticker instead, or retake it on a plain surface with the whole bag in frame.
+                </p>
+              </div>
+              <div className="safe-bottom mt-auto flex w-full flex-col gap-2">
+                <Button size="lg" className="w-full" onClick={() => void keepWholePhoto()}>
+                  <ImageIcon className="size-5" /> Use Photo as Sticker
+                </Button>
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  className="w-full text-primary hover:bg-muted"
+                  onClick={() => {
+                    setFailedPhoto(null);
+                    setStep("snap");
+                  }}
+                >
+                  <Camera className="size-5" /> Try Another Photo
+                </Button>
               </div>
             </div>
           )}
