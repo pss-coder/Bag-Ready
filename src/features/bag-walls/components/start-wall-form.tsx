@@ -39,7 +39,7 @@ export function StartWallForm() {
   return (
     <form onSubmit={submit} className="space-y-2.5">
       <label htmlFor="wall-name" className="sr-only">Board name</label>
-      <Input id="wall-name" placeholder="Board name, e.g. The Singh household" value={wallName} onChange={(e) => setWallName(e.target.value)} autoComplete="off" />
+      <Input id="wall-name" placeholder="Board Name - e.g: Family Board" value={wallName} onChange={(e) => setWallName(e.target.value)} autoComplete="off" />
       <label htmlFor="your-name" className="sr-only">Your name</label>
       <Input id="your-name" placeholder="Your name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} autoComplete="given-name" />
       {error && <p className="px-1 text-footnote text-destructive">{error}</p>}
