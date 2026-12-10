@@ -2,15 +2,15 @@
 
 import { Camera, Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { preloadCutoutModel } from "../cutout";
-import { occasionMeta } from "../occasions";
-import { type Bag, bagOccasions, type NewBag } from "../types";
+import type { Bag, BagOccasion, BagPosition, NewBag } from "../types";
 import { useBagWall } from "../use-bag-wall";
 import { AddBagFlow } from "./add-bag-flow";
 import { BagDetailSheet } from "./bag-detail-sheet";
-import { BagPinMagnet } from "./bag-pin-magnet";
-import { FridgeDoor, MagnetBoard } from "./fridge-door";
+import { FridgeCanvas } from "./fridge-canvas";
+import { FridgeDoor } from "./fridge-door";
 import { JoinWallCard } from "./join-wall-card";
 import { WallHeader } from "./wall-header";
 
@@ -38,8 +38,9 @@ function useNewlyStuck(bags: Bag[] | null) {
 }
 
 export function BagWallView({ slug }: { slug: string }) {
-  const { state, mode, join, addBag, removeBag, toggleItem, addItem } = useBagWall(slug);
+  const { state, mode, join, addBag, removeBag, moveBag, tidyUp, toggleItem, addItem, live } = useBagWall(slug);
   const [adding, setAdding] = useState(false);
+  const [filter, setFilter] = useState<BagOccasion | "all">("all");
   const [openBagId, setOpenBagId] = useState<string | null>(null);
 
   const snapshot = state.status === "ready" ? state.snapshot : null;
@@ -82,10 +83,20 @@ export function BagWallView({ slug }: { slug: string }) {
   const openBag = bags.find((bag) => bag.id === openBagId) ?? null;
 
   async function handleAddBag(input: Omit<NewBag, "position">) {
-    const bag = await addBag(input);
-    window.setTimeout(() => {
-      document.getElementById(`occasion-${bag.occasion}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 350);
+    await addBag(input);
+    setFilter("all");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleDrop(bagId: string, position: BagPosition) {
+    live.sendDragEnd(bagId);
+    moveBag(bagId, position).catch((error: unknown) =>
+      toast.error(error instanceof Error ? error.message : "Could not move the bag"),
+    );
+  }
+
+  function handleTidy() {
+    tidyUp().catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Could not tidy the fridge"));
   }
 
   async function handleRemove(bag: Bag) {
@@ -95,48 +106,52 @@ export function BagWallView({ slug }: { slug: string }) {
 
   return (
     <FridgeDoor>
-      <WallHeader title={wall.name} members={members} onAddBag={() => setAdding(true)} />
+      <WallHeader
+        title={wall.name}
+        slug={wall.slug}
+        members={members}
+        peers={live.peers}
+        filter={filter}
+        onFilter={setFilter}
+        onTidy={handleTidy}
+        onAddBag={() => setAdding(true)}
+      />
 
       {mode === "demo" && (
-        <div className="mx-auto max-w-5xl px-4 sm:px-8">
+        <div className="mx-auto max-w-3xl px-4">
           <p className="flex items-start gap-2 rounded-[12px] bg-card/70 px-3 py-2 text-footnote text-muted-foreground backdrop-blur">
             <Info className="mt-0.5 size-4 shrink-0" />
-            Demo mode: bags are saved in this browser only. Connect Supabase to share the wall.
+            Demo mode: open this wall in a second tab to see live dragging. Connect Supabase to share it with others.
           </p>
         </div>
       )}
 
-      <main className="mx-auto max-w-5xl space-y-9 px-4 pt-5 pb-36 sm:px-8">
-        {bags.length === 0 && (
-          <div className="mx-auto flex max-w-xs flex-col items-center gap-3 pt-10 text-center">
-            <span className="text-6xl" aria-hidden>🧲</span>
-            <h2 className="text-title-3 font-semibold">The fridge is empty</h2>
-            <p className="text-subhead text-muted-foreground">Snap your work bag, your day-out bag or the family bag to get started.</p>
-            <Button className="mt-2" onClick={() => setAdding(true)}>
-              <Camera /> Snap a Bag
-            </Button>
-          </div>
-        )}
-
-        {bagOccasions.map((occasion) => {
-          const group = bags.filter((bag) => bag.occasion === occasion);
-          if (!group.length) return null;
-          return (
-            <section key={occasion} id={`occasion-${occasion}`} className="scroll-mt-16" aria-labelledby={`heading-${occasion}`}>
-              <div className="mb-3 flex items-baseline justify-between px-1">
-                <h2 id={`heading-${occasion}`} className="text-title-3 font-bold tracking-tight">
-                  {occasionMeta[occasion].label}
-                </h2>
-                <span className="text-footnote text-muted-foreground">{occasionMeta[occasion].tagline}</span>
-              </div>
-              <MagnetBoard>
-                {group.map((bag) => (
-                  <BagPinMagnet key={bag.id} bag={bag} justStuck={fresh.has(bag.id)} onOpen={setOpenBagId} />
-                ))}
-              </MagnetBoard>
-            </section>
-          );
-        })}
+      <main className="mx-auto max-w-3xl px-3 pt-3 pb-36 sm:px-4">
+        <div className="relative">
+          <FridgeCanvas
+            bags={bags}
+            freshIds={fresh}
+            filter={filter}
+            peers={live.peers}
+            cursors={live.cursors}
+            remoteDrags={live.remoteDrags}
+            onOpen={setOpenBagId}
+            onDrag={live.sendDrag}
+            onDrop={handleDrop}
+            onCursor={live.sendCursor}
+            onCursorLeave={live.hideCursor}
+          />
+          {bags.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center">
+              <span className="text-6xl" aria-hidden>🧲</span>
+              <h2 className="text-title-3 font-semibold">The fridge is empty</h2>
+              <p className="text-subhead text-muted-foreground">Snap your work bag, your day-out bag or the family bag to get started.</p>
+              <Button className="pointer-events-auto mt-2" onClick={() => setAdding(true)}>
+                <Camera /> Snap a Bag
+              </Button>
+            </div>
+          )}
+        </div>
       </main>
 
       {/* Primary action in thumb reach on phones */}

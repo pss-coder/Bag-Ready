@@ -1,36 +1,28 @@
 "use client";
 
-import { Camera, Share } from "lucide-react";
+import { Camera, LayoutGrid } from "lucide-react";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { WallMember } from "../types";
+import type { LivePeer } from "../live/types";
+import { occasionMeta } from "../occasions";
+import { type BagOccasion, bagOccasions, type WallMember } from "../types";
 import { MemberAvatar } from "./member-avatar";
+import { ShareWallButton } from "./share-wall-button";
 
 type WallHeaderProps = {
   title: string;
+  slug: string;
   members: WallMember[];
+  peers: LivePeer[];
+  filter: BagOccasion | "all";
+  onFilter: (filter: BagOccasion | "all") => void;
+  onTidy: () => void;
   onAddBag: () => void;
 };
 
-async function shareWall(title: string) {
-  const url = window.location.href;
-  const shareData = { title: `${title} · BagReady`, text: "Snap your bag and stick it on our fridge 🧲", url };
-  if (navigator.share && navigator.canShare?.(shareData)) {
-    try {
-      await navigator.share(shareData);
-      return;
-    } catch (error) {
-      if ((error as DOMException).name === "AbortError") return;
-    }
-  }
-  await navigator.clipboard.writeText(url);
-  toast.success("Link copied — send it to friends and family");
-}
-
-/** iOS-style nav bar: large title collapses into the bar on scroll. */
-export function WallHeader({ title, members, onAddBag }: WallHeaderProps) {
+/** iOS-style nav bar with a collapsing large title, live presence and occasion filters. */
+export function WallHeader({ title, slug, members, peers, filter, onFilter, onTidy, onAddBag }: WallHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -39,6 +31,9 @@ export function WallHeader({ title, members, onAddBag }: WallHeaderProps) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const online = new Set(peers.map((peer) => peer.userId));
+  const sortedMembers = [...members].sort((a, b) => Number(online.has(b.userId)) - Number(online.has(a.userId)));
 
   return (
     <>
@@ -50,10 +45,8 @@ export function WallHeader({ title, members, onAddBag }: WallHeaderProps) {
             : "border-b border-transparent",
         )}
       >
-        <div className="mx-auto flex h-11 max-w-5xl items-center justify-between px-2 sm:px-6">
-          <Button variant="ghost" size="icon" className="text-primary hover:bg-black/5" onClick={() => void shareWall(title)} aria-label="Share this wall">
-            <Share className="size-[22px]" />
-          </Button>
+        <div className="mx-auto flex h-11 max-w-3xl items-center justify-between px-2 sm:px-4">
+          <ShareWallButton title={title} slug={slug} />
           <span className={cn("truncate px-2 text-body font-semibold transition-opacity", scrolled ? "opacity-100" : "opacity-0")} aria-hidden={!scrolled}>
             {title}
           </span>
@@ -62,17 +55,42 @@ export function WallHeader({ title, members, onAddBag }: WallHeaderProps) {
           </Button>
         </div>
       </header>
-      <div className="mx-auto max-w-5xl px-4 pt-1 pb-4 sm:px-8">
+      <div className="mx-auto max-w-3xl px-4 pt-1 pb-3">
         <h1 className="text-large-title font-bold tracking-tight">{title}</h1>
         <div className="mt-2 flex items-center gap-2">
           <div className="flex -space-x-1.5">
-            {members.slice(0, 5).map((member) => (
-              <MemberAvatar key={member.userId} name={member.displayName} className="ring-2 ring-[var(--fridge-top)]" />
+            {sortedMembers.slice(0, 6).map((member) => (
+              <span key={member.userId} className="relative">
+                <MemberAvatar name={member.displayName} className="ring-2 ring-[var(--fridge-top)]" />
+                {online.has(member.userId) && (
+                  <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-success ring-2 ring-[var(--fridge-top)]" aria-label="online" />
+                )}
+              </span>
             ))}
           </div>
           <p className="text-subhead text-muted-foreground">
-            {members.length === 1 ? "Just you so far — share the link" : `${members.length} people on this fridge`}
+            {peers.length > 1 ? `${peers.length} here now` : members.length === 1 ? "Just you — share the link" : `${members.length} on this fridge`}
           </p>
+        </div>
+
+        <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          {(["all", ...bagOccasions] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={filter === option}
+              onClick={() => onFilter(option)}
+              className={cn(
+                "h-8 shrink-0 rounded-full px-3.5 text-footnote font-semibold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring",
+                filter === option ? "bg-foreground text-background" : "bg-card/80 text-foreground backdrop-blur",
+              )}
+            >
+              {option === "all" ? "All" : `${occasionMeta[option].emoji} ${occasionMeta[option].label}`}
+            </button>
+          ))}
+          <Button variant="ghost" className="ml-auto h-8 shrink-0 rounded-full px-3 text-footnote text-primary hover:bg-black/5" onClick={onTidy}>
+            <LayoutGrid className="size-4" /> Tidy
+          </Button>
         </div>
       </div>
     </>

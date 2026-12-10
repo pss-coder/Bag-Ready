@@ -65,7 +65,7 @@ export function useBagWall(slug: string) {
     [myUserId, myName],
   );
   const [peers, setPeers] = useState<LivePeer[]>([]);
-  const [cursors, setCursors] = useState<Record<string, LiveCursor>>({});
+  const [cursors, setCursors] = useState<Record<string, LiveCursor & { at: number }>>({});
   const [remoteDrags, setRemoteDrags] = useState<Record<string, LiveDrag>>({});
   const session = useRef<LiveSession | null>(null);
 
@@ -77,7 +77,7 @@ export function useBagWall(slug: string) {
         setCursors((current) => {
           const next = { ...current };
           if ("gone" in cursor) delete next[cursor.userId];
-          else next[cursor.userId] = cursor;
+          else next[cursor.userId] = { ...cursor, at: Date.now() };
           return next;
         }),
       onDrag: (drag) => setRemoteDrags((current) => ({ ...current, [drag.bagId]: drag })),

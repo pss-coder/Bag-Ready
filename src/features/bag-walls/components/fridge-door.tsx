@@ -15,9 +15,3 @@ export function FridgeDoor({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-export function MagnetBoard({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-8 lg:grid-cols-4">{children}</div>
-  );
-}
