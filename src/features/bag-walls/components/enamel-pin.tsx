@@ -51,6 +51,8 @@ export function EnamelPin({
 
   return (
     <div
+      // Keep drawer sheets from treating a pin turn as a swipe-to-dismiss.
+      data-vaul-no-drag={draggable ? "" : undefined}
       className={cn("relative aspect-[200/220] select-none [perspective:900px]", draggable && "touch-pan-y cursor-grab active:cursor-grabbing", className)}
     >
       <div
