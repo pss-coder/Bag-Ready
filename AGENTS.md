@@ -14,6 +14,7 @@ The App Router app lives in `src/app/` (`page.tsx`, `layout.tsx`, `globals.css`)
 ## Commands
 Run these commands from the repository root:
 
+- Node: ≥ 20.19 (Tailwind 4 loader needs `require(esm)`); run `nvm use` to pick up `.nvmrc`
 - Install: `pnpm install`
 - Dev server: `pnpm dev`
 - Build (verify before PR/deploy): `pnpm build`
