@@ -1,11 +1,13 @@
 "use client";
 
+import { type LiveCursor, type LiveDrag, type LivePeer, throttle } from "./live/types";
 import type { WallLoadResult, WallRepository } from "./repository";
-import type { Bag, BagWall, WallMember } from "./types";
 import { demoWall, seedDemoBags } from "./seed";
+import type { Bag, BagWall, WallMember } from "./types";
 
-const storageKey = "bagready.demo.v2";
+const storageKey = "bagready.demo.v3";
 const userKey = "bagready.demo.user";
+const channelName = "bagready-demo";
 
 type DemoState = {
   walls: BagWall[];
@@ -13,11 +15,21 @@ type DemoState = {
   bags: Bag[];
 };
 
+type DemoMessage =
+  | { type: "data" }
+  | { type: "presence"; wallId: string; peer: LivePeer }
+  | { type: "leave"; wallId: string; userId: string }
+  | { type: "cursor"; wallId: string; cursor: LiveCursor }
+  | { type: "cursor-hide"; wallId: string; userId: string }
+  | { type: "drag"; wallId: string; drag: LiveDrag }
+  | { type: "drag-end"; wallId: string; bagId: string; userId: string };
+
+/** One id per tab, so two tabs behave like two people in demo mode. */
 function currentUserId() {
-  let id = window.localStorage.getItem(userKey);
+  let id = window.sessionStorage.getItem(userKey);
   if (!id) {
     id = crypto.randomUUID();
-    window.localStorage.setItem(userKey, id);
+    window.sessionStorage.setItem(userKey, id);
   }
   return id;
 }
@@ -35,15 +47,21 @@ function read(): DemoState {
   }
 }
 
+let channel: BroadcastChannel | null = null;
+function demoChannel() {
+  channel ??= new BroadcastChannel(channelName);
+  return channel;
+}
+
 function write(state: DemoState) {
   try {
     window.localStorage.setItem(storageKey, JSON.stringify(state));
   } catch {
-    // Photos are stored as data URLs; drop the oldest photos if storage is full.
+    // Photos are stored as data URLs; drop older photos if storage is full.
     const trimmed = { ...state, bags: state.bags.map((bag, i) => (i > 3 ? { ...bag, photoUrl: null } : bag)) };
     window.localStorage.setItem(storageKey, JSON.stringify(trimmed));
   }
-  window.dispatchEvent(new Event("bagready-demo-change"));
+  demoChannel().postMessage({ type: "data" } satisfies DemoMessage);
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -65,7 +83,9 @@ function upsertMember(state: DemoState, wallId: string, displayName: string) {
   state.members[wallId] = [...members, { userId, displayName }];
 }
 
-/** Local-only repository used when Supabase env vars are missing. Syncs across tabs via localStorage. */
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Local-only repository used when Supabase env vars are missing. Tabs sync via BroadcastChannel. */
 export function createDemoRepository(): WallRepository {
   return {
     mode: "demo",
@@ -98,12 +118,7 @@ export function createDemoRepository(): WallRepository {
       if (!wall || !members.some((m) => m.userId === userId)) return { status: "needs-join" };
       return {
         status: "ready",
-        snapshot: {
-          wall,
-          members,
-          currentUserId: userId,
-          bags: state.bags.filter((bag) => bag.wallId === wall.id),
-        },
+        snapshot: { wall, members, currentUserId: userId, bags: state.bags.filter((bag) => bag.wallId === wall.id) },
       };
     },
 
@@ -122,6 +137,9 @@ export function createDemoRepository(): WallRepository {
         photoUrl: input.photo ? await blobToDataUrl(input.photo) : null,
         items: input.itemNames.map((name) => ({ id: crypto.randomUUID(), bagId: id, name, packed: false, addedByName: ownerName })),
         createdAt: new Date().toISOString(),
+        ...input.position,
+        z: Math.max(0, ...state.bags.map((b) => b.z)) + 1,
+        movedByName: null,
       };
       state.bags = [bag, ...state.bags];
       write(state);
@@ -131,6 +149,26 @@ export function createDemoRepository(): WallRepository {
     async removeBag(bag) {
       const state = read();
       state.bags = state.bags.filter((b) => b.id !== bag.id);
+      write(state);
+    },
+
+    async moveBag(bagId, position) {
+      const state = read();
+      const z = Math.max(0, ...state.bags.map((b) => b.z)) + 1;
+      const wallId = state.bags.find((b) => b.id === bagId)?.wallId;
+      const me = wallId ? state.members[wallId]?.find((m) => m.userId === currentUserId()) : undefined;
+      state.bags = state.bags.map((bag) =>
+        bag.id === bagId
+          ? {
+              ...bag,
+              posX: clamp(position.posX, 0, 1),
+              posY: clamp(position.posY, 0, 1),
+              rotation: clamp(position.rotation, -8, 8),
+              z,
+              movedByName: me?.displayName ?? null,
+            }
+          : bag,
+      );
       write(state);
     },
 
@@ -151,13 +189,76 @@ export function createDemoRepository(): WallRepository {
       write(state);
     },
 
-    subscribe(_wallId, onChange) {
-      const onStorage = (event: StorageEvent) => event.key === storageKey && onChange();
+    connect(wallId, me, handlers) {
+      const bus = new BroadcastChannel(channelName);
+      const peers = new Map<string, { peer: LivePeer; seen: number }>([[me.userId, { peer: me, seen: Infinity }]]);
+      const emitPeers = () => handlers.onPeers([...peers.values()].map((entry) => entry.peer));
+      const post = (message: DemoMessage) => bus.postMessage(message);
+
+      bus.onmessage = ({ data }: MessageEvent<DemoMessage>) => {
+        if (data.type === "data") return handlers.onDataChange();
+        if (data.wallId !== wallId) return;
+        switch (data.type) {
+          case "presence": {
+            const isNew = !peers.has(data.peer.userId);
+            peers.set(data.peer.userId, { peer: data.peer, seen: Date.now() });
+            if (isNew) {
+              emitPeers();
+              post({ type: "presence", wallId, peer: me });
+            }
+            break;
+          }
+          case "leave":
+            peers.delete(data.userId);
+            emitPeers();
+            handlers.onCursor({ userId: data.userId, gone: true });
+            break;
+          case "cursor":
+            handlers.onCursor(data.cursor);
+            break;
+          case "cursor-hide":
+            handlers.onCursor({ userId: data.userId, gone: true });
+            break;
+          case "drag":
+            handlers.onDrag(data.drag);
+            break;
+          case "drag-end":
+            handlers.onDragEnd(data.bagId, data.userId);
+            break;
+        }
+      };
+
+      // Presence emulation: heartbeat every 2 s, forget tabs silent for 6 s.
+      post({ type: "presence", wallId, peer: me });
+      emitPeers();
+      const heartbeat = window.setInterval(() => {
+        post({ type: "presence", wallId, peer: me });
+        const cutoff = Date.now() - 6000;
+        let changed = false;
+        for (const [id, entry] of peers) {
+          if (entry.seen < cutoff) {
+            peers.delete(id);
+            changed = true;
+          }
+        }
+        if (changed) emitPeers();
+      }, 2000);
+
+      // Also pick up localStorage writes from tabs that predate this channel.
+      const onStorage = (event: StorageEvent) => event.key === storageKey && handlers.onDataChange();
       window.addEventListener("storage", onStorage);
-      window.addEventListener("bagready-demo-change", onChange);
-      return () => {
-        window.removeEventListener("storage", onStorage);
-        window.removeEventListener("bagready-demo-change", onChange);
+
+      return {
+        sendCursor: throttle((x: number, y: number) => post({ type: "cursor", wallId, cursor: { userId: me.userId, x, y } })),
+        hideCursor: () => post({ type: "cursor-hide", wallId, userId: me.userId }),
+        sendDrag: throttle((drag: LiveDrag) => post({ type: "drag", wallId, drag })),
+        sendDragEnd: (bagId) => post({ type: "drag-end", wallId, bagId, userId: me.userId }),
+        leave: () => {
+          post({ type: "leave", wallId, userId: me.userId });
+          window.clearInterval(heartbeat);
+          window.removeEventListener("storage", onStorage);
+          bus.close();
+        },
       };
     },
   };

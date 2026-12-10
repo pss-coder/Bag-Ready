@@ -38,7 +38,17 @@ export type Bag = {
   photoUrl: string | null;
   items: BagItem[];
   createdAt: string;
+  /** Centre of the pin on the fridge, normalised 0–1 (x of width, y of height). */
+  posX: number;
+  posY: number;
+  /** Resting tilt in degrees (−8…8). */
+  rotation: number;
+  /** Stacking order: the most recently moved bag is on top. */
+  z: number;
+  movedByName: string | null;
 };
+
+export type BagPosition = Pick<Bag, "posX" | "posY" | "rotation">;
 
 export type NewBag = {
   name: string;
@@ -48,6 +58,7 @@ export type NewBag = {
   /** Transparent PNG of the cut-out bag. */
   photo: Blob | null;
   itemNames: string[];
+  position: BagPosition;
 };
 
 export type WallSnapshot = {

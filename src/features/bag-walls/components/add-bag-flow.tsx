@@ -25,7 +25,7 @@ type Step = "snap" | "cutting" | "details" | "items";
 type AddBagFlowProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (bag: NewBag) => Promise<void>;
+  onSubmit: (bag: Omit<NewBag, "position">) => Promise<void>;
 };
 
 export function AddBagFlow({ open, onOpenChange, onSubmit }: AddBagFlowProps) {

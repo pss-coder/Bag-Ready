@@ -81,7 +81,7 @@ export function BagWallView({ slug }: { slug: string }) {
   const { wall, bags, members, currentUserId } = state.snapshot;
   const openBag = bags.find((bag) => bag.id === openBagId) ?? null;
 
-  async function handleAddBag(input: NewBag) {
+  async function handleAddBag(input: Omit<NewBag, "position">) {
     const bag = await addBag(input);
     window.setTimeout(() => {
       document.getElementById(`occasion-${bag.occasion}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
